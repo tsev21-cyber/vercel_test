@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { prisma } from "@/lib/prisma";
+import * as store from "@/lib/store";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -29,28 +29,14 @@ function parse(formData: FormData): ParseResult {
   return { ok: true, data: { name, email, role } };
 }
 
-// Prisma throws P2002 on a unique-constraint violation (duplicate email).
-function isDuplicateEmail(err: unknown): boolean {
-  return (
-    typeof err === "object" &&
-    err !== null &&
-    "code" in err &&
-    (err as { code?: string }).code === "P2002"
-  );
-}
-
 export async function createUser(formData: FormData): Promise<ActionResult> {
   const parsed = parse(formData);
   if (!parsed.ok) return { ok: false, error: parsed.error };
 
-  try {
-    await prisma.user.create({ data: parsed.data });
-  } catch (err) {
-    if (isDuplicateEmail(err))
-      return { ok: false, error: "That email is already in use." };
-    return { ok: false, error: "Could not create user." };
-  }
+  if (store.findByEmail(parsed.data.email))
+    return { ok: false, error: "That email is already in use." };
 
+  store.createUser(parsed.data);
   revalidatePath("/");
   return { ok: true };
 }
@@ -62,24 +48,19 @@ export async function updateUser(
   const parsed = parse(formData);
   if (!parsed.ok) return { ok: false, error: parsed.error };
 
-  try {
-    await prisma.user.update({ where: { id }, data: parsed.data });
-  } catch (err) {
-    if (isDuplicateEmail(err))
-      return { ok: false, error: "That email is already in use." };
-    return { ok: false, error: "Could not update user." };
-  }
+  if (store.findByEmail(parsed.data.email, id))
+    return { ok: false, error: "That email is already in use." };
+
+  if (!store.updateUser(id, parsed.data))
+    return { ok: false, error: "User not found." };
 
   revalidatePath("/");
   return { ok: true };
 }
 
 export async function deleteUser(id: number): Promise<ActionResult> {
-  try {
-    await prisma.user.delete({ where: { id } });
-  } catch {
+  if (!store.deleteUser(id))
     return { ok: false, error: "Could not delete user." };
-  }
 
   revalidatePath("/");
   return { ok: true };

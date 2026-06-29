@@ -15,12 +15,8 @@
 # debug
 npm-debug.log*
 
-# env files (keep .env out of git in real projects; here it only points to a local sqlite file)
+# env files
 .env*.local
-
-# prisma sqlite db
-/prisma/*.db
-/prisma/*.db-journal
 
 # typescript
 *.tsbuildinfo

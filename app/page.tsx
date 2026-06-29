@@ -1,13 +1,11 @@
-import { prisma } from "@/lib/prisma";
+import { listUsers } from "@/lib/store";
 import UserManager from "./user-manager";
 
-// Always render fresh data — this page reflects the current DB state.
+// Always render fresh data — this page reflects the current store state.
 export const dynamic = "force-dynamic";
 
-export default async function Home() {
-  const users = await prisma.user.findMany({
-    orderBy: { createdAt: "desc" },
-  });
+export default function Home() {
+  const users = listUsers();
 
   return (
     <main className="container">
